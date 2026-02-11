@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 from typing import Optional, TypedDict
 
 import pandas as pd
@@ -9,7 +10,8 @@ import streamlit as st
 from src.google_sheets import (
     public_csv_values,
 )
-from src.time_utils import parse_time_range_maybe
+from src.ics_export import schedule_to_ics
+from src.time_utils import TimeBlock, combine, parse_date_maybe, parse_time_range_maybe
 
 
 DEFAULT_SPREADSHEET_ID = "10c8eyolb69hlZQ7USGnXJQldEAvA0HxP4xb5r7tGU8s"
@@ -290,6 +292,40 @@ def main() -> None:
 
     df = pd.DataFrame([{k: v for k, v in m.items() if not k.startswith('_')} for m in matches])
     st.dataframe(df, use_container_width=True, hide_index=True)
+
+    # --- ICS export ---
+    day_date: date = parse_date_maybe(picked_day, default=date.today()) or date.today()
+    blocks: list[TimeBlock] = []
+    for m in matches:
+        tr = parse_time_range_maybe(m.get("Time", ""))
+        if not tr:
+            continue
+        start_t, end_t = tr
+        title = str(m.get("Title", "") or "Event")
+        # If we are in per-slot mode, include slot in the title for clarity.
+        if "Slot" in m and m.get("Slot"):
+            title = f"{title} ({m.get('Slot')})"
+        meta = {
+            "location": m.get("Location", "") or "",
+            "notes": m.get("Details", "") or "",
+        }
+        blocks.append(
+            TimeBlock(
+                start=combine(day_date, start_t),
+                end=combine(day_date, end_t),
+                title=title,
+                meta=meta,
+            )
+        )
+
+    if blocks:
+        ics = schedule_to_ics(blocks, calendar_name=f"Schedule - {name.strip()} - {day_date.isoformat()}")
+        st.download_button(
+            "Download calendar (.ics)",
+            data=ics.encode("utf-8"),
+            file_name=f"schedule-{name.strip().replace(' ', '_')}-{day_date.isoformat()}.ics",
+            mime="text/calendar",
+        )
 
 
 if __name__ == "__main__":
