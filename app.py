@@ -194,16 +194,8 @@ def main() -> None:
         st.warning("No schedule rows found.")
         st.stop()
 
-    day_values = sorted({r["day"] for r in schedule_rows if r["day"]}, key=lambda s: s.lower())
-    if not day_values:
-        st.error("No day values found in the sheet.")
-        st.stop()
-
-    # This sheet is designed as a single-day schedule; pick the first day found.
-    picked_day = day_values[0]
-    if len(day_values) > 1:
-        st.warning(f"Multiple days found in sheet; using the first: {picked_day}")
-    st.caption(f"Day: {picked_day}")
+    # This app uses a single fixed event date (per requirement), regardless of the sheet label.
+    st.caption(f"Event date: {ICS_EVENT_DATE.isoformat()} (fixed)")
 
     if not tally:
         st.error("Couldn't find a Tally section in `Day Of`.")
@@ -228,8 +220,6 @@ def main() -> None:
     per_slot_rows: list[dict] = []
 
     for row in schedule_rows:
-        if row["day"] != picked_day:
-            continue
         tr = parse_time_range_maybe(row["time"])
         if not tr:
             continue
@@ -285,7 +275,7 @@ def main() -> None:
         matches = unique_rows
         st.caption(f"Matches found: {len(matches)}")
 
-    st.subheader(f"Schedule for {name.strip()} — {picked_day}")
+    st.subheader(f"Schedule for {name.strip()} — {ICS_EVENT_DATE.isoformat()}")
 
     if not matches:
         st.info("No rows found for that name on that day.")
