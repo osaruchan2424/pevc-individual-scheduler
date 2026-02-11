@@ -11,11 +11,12 @@ from src.google_sheets import (
     public_csv_values,
 )
 from src.ics_export import schedule_to_ics
-from src.time_utils import TimeBlock, combine, parse_date_maybe, parse_day_of_week_maybe, parse_time_range_maybe
+from src.time_utils import TimeBlock, combine, parse_time_range_maybe
 
 
 DEFAULT_SPREADSHEET_ID = "10c8eyolb69hlZQ7USGnXJQldEAvA0HxP4xb5r7tGU8s"
 DEFAULT_WORKSHEET_GID = 159319074
+ICS_EVENT_DATE = date(2026, 2, 13)
 
 def _norm(s: str) -> str:
     return (s or "").strip().casefold()
@@ -159,33 +160,6 @@ def _parse_day_of(values: list[list[str]]) -> tuple[list[ScheduleRow], dict[str,
     return out, tally
 
 
-def _infer_event_date(day_label: str) -> date:
-    """
-    Turn strings like 'Friday 2/21' into a concrete date.
-    If the year is missing, prefer a year near today that matches the weekday.
-    """
-    today = date.today()
-    parsed = parse_date_maybe(day_label)
-    if parsed is None:
-        return today
-
-    # If the label includes a weekday, try to pick a year where (month/day) matches that weekday.
-    dow = parse_day_of_week_maybe(day_label)
-    if dow is None:
-        return parsed
-
-    month, day = parsed.month, parsed.day
-    for y in (today.year, today.year - 1, today.year + 1, today.year - 2, today.year + 2):
-        try:
-            cand = date(y, month, day)
-        except ValueError:
-            continue
-        if cand.weekday() == dow:
-            return cand
-
-    return parsed
-
-
 def main() -> None:
     st.set_page_config(page_title="PEVC Individual Scheduler", layout="wide")
     st.title("PEVC Individual Scheduler")
@@ -321,8 +295,8 @@ def main() -> None:
     st.dataframe(df, use_container_width=True, hide_index=True)
 
     # --- ICS export ---
-    day_date: date = _infer_event_date(picked_day)
-    st.caption(f"Calendar date used for .ics: {day_date.isoformat()}")
+    day_date: date = ICS_EVENT_DATE
+    st.caption(f"Calendar date used for .ics: {day_date.isoformat()} (fixed)")
     blocks: list[TimeBlock] = []
     for m in matches:
         tr = parse_time_range_maybe(m.get("Time", ""))
