@@ -160,7 +160,7 @@ def _parse_day_of(values: list[list[str]]) -> tuple[list[ScheduleRow], dict[str,
 def main() -> None:
     st.set_page_config(page_title="PEVC Individual Scheduler", layout="wide")
     st.title("PEVC Individual Scheduler")
-    st.caption("Pick your name (from Tally) → pick the day → see your schedule.")
+    st.caption("Pick your name (from Tally) → see your schedule.")
 
     with st.sidebar:
         st.header("Inputs")
@@ -264,11 +264,20 @@ def main() -> None:
             st.caption(f"Matches found: {len(matches)} (matches Tally)")
         else:
             matches = unique_rows
-            st.error(
-                "Count mismatch vs Tally. "
-                f"Tally says {expected}, but the schedule has {len(unique_rows)} unique items "
-                f"or {len(per_slot_rows)} slot-items."
+            st.warning(
+                "Tally mismatch (this usually means the Google Sheet itself is inconsistent).\n\n"
+                f"- **Tally says**: {expected}\n"
+                f"- **Schedule rows found**: {len(unique_rows)}\n"
+                f"- **Slot-assignments found**: {len(per_slot_rows)}"
             )
+            with st.expander("Show the items we counted"):
+                preview = pd.DataFrame(
+                    [
+                        {k: v for k, v in m.items() if k in {"Time", "Title", "Location", "Slot"}}
+                        for m in per_slot_rows
+                    ]
+                )
+                st.dataframe(preview, use_container_width=True, hide_index=True)
     else:
         matches = unique_rows
         st.caption(f"Matches found: {len(matches)}")
